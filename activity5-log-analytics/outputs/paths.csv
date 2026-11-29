@@ -1,0 +1,17 @@
+method,path,requests,p50_ms,p95_ms
+GET,/api/search,120306,106,320
+GET,/restaurants,107333,60,106
+GET,/api/menu,100543,50,88
+GET,/,93844,39,71
+GET,/api/track,67385,34,62
+POST,/api/cart,59978,44,79
+POST,/api/orders,33718,119,212
+POST,/api/payment,33489,298,533
+POST,/login,26895,79,142
+GET,/static/app.js,26728,9,17
+GET,/wp-admin,435,3,3
+GET,/admin.php,431,3,3
+GET,/.git/config,424,3,3
+GET,/xmlrpc.php,418,3,3
+GET,/.env,407,3,3
+GET,/phpmyadmin,385,3,3

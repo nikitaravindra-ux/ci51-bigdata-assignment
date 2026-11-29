@@ -1,0 +1,11 @@
+path,status,errors
+/api/search,404,2146
+/restaurants,404,2006
+/api/menu,404,1753
+/,404,1718
+/api/search,400,1455
+/api/track,404,1294
+/restaurants,400,1290
+/api/menu,400,1273
+/api/search,401,1222
+/restaurants,401,1117

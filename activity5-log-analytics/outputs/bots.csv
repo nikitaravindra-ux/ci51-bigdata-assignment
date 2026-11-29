@@ -1,0 +1,6 @@
+subnet,user_agent,ips,not_found,first_seen,last_seen
+185.220.101.0/24,python-requests/2.31,30,2500,2026-11-21 02:00,02:20
+103.137.29.0/24,Mozilla/5.0 (Windows NT 10.0) Chrome/131,2,2,2026-11-17 06:14,21:08
+103.191.222.0/24,Mozilla/5.0 (iPhone; iOS 18) Safari/604,2,2,2026-11-19 09:39,17:08
+49.201.159.0/24,FoodApp/5.2 (Android),2,2,2026-11-16 11:00,11:00
+103.109.186.0/24,FoodApp/5.2 (Android),2,2,2026-11-17 14:26,22:57

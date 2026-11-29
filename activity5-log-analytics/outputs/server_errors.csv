@@ -1,0 +1,11 @@
+path,status,errors
+/api/search,500,365
+/restaurants,500,336
+/api/menu,500,274
+/,500,267
+/api/track,500,228
+/api/cart,500,176
+/api/payment,500,108
+/api/payment,503,101
+/api/orders,500,99
+/login,500,92

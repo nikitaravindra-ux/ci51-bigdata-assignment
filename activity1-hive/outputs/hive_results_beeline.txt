@@ -1,0 +1,284 @@
+0: jdbc:hive2> -- =====================================================================
+0: jdbc:hive2> -- Activity 1 : Supermarket Sales Analysis using Apache Hive
+0: jdbc:hive2> -- Course     : Big Data Systems (CI51)
+0: jdbc:hive2> -- Run on Hive: hive --hivevar DATA_DIR=/absolute/path/to/data -f sales_analysis.hql
+0: jdbc:hive2> -- =====================================================================
+0: jdbc:hive2> CREATE DATABASE IF NOT EXISTS supermarket;
+No rows affected (0.097 seconds)
+0: jdbc:hive2> USE supermarket;
+No rows affected (0.021 seconds)
+0: jdbc:hive2> -- ---------- Task 1: Create Hive tables for sales data ----------
+0: jdbc:hive2> -- 1a. External (raw) table over the CSV files. Dropping it never deletes the data.
+0: jdbc:hive2> DROP TABLE IF EXISTS sales_raw;
+No rows affected (0.179 seconds)
+0: jdbc:hive2> CREATE EXTERNAL TABLE sales_raw (
+. . . . . . . . . . . . . . . . >     txn_id       STRING,
+. . . . . . . . . . . . . . . . >     txn_ts       STRING,
+. . . . . . . . . . . . . . . . >     branch       STRING,
+. . . . . . . . . . . . . . . . >     product_id   STRING,
+. . . . . . . . . . . . . . . . >     product_name STRING,
+. . . . . . . . . . . . . . . . >     category     STRING,
+. . . . . . . . . . . . . . . . >     unit_price   DOUBLE,
+. . . . . . . . . . . . . . . . >     quantity     INT,
+. . . . . . . . . . . . . . . . >     revenue      DOUBLE
+. . . . . . . . . . . . . . . . > )
+. . . . . . . . . . . . . . . . > ROW FORMAT DELIMITED FIELDS TERMINATED BY ','
+. . . . . . . . . . . . . . . . > STORED AS TEXTFILE
+. . . . . . . . . . . . . . . . > LOCATION '${hivevar:DATA_DIR}/sales';
+No rows affected (0.059 seconds)
+0: jdbc:hive2> DROP TABLE IF EXISTS stock;
+No rows affected (0.042 seconds)
+0: jdbc:hive2> CREATE EXTERNAL TABLE stock (
+. . . . . . . . . . . . . . . . >     product_id    STRING,
+. . . . . . . . . . . . . . . . >     stock_on_hand INT
+. . . . . . . . . . . . . . . . > )
+. . . . . . . . . . . . . . . . > ROW FORMAT DELIMITED FIELDS TERMINATED BY ','
+. . . . . . . . . . . . . . . . > STORED AS TEXTFILE
+. . . . . . . . . . . . . . . . > LOCATION '${hivevar:DATA_DIR}/stock';
+No rows affected (0.076 seconds)
+0: jdbc:hive2> -- 1b. Managed, columnar (ORC) table partitioned by month.
+0: jdbc:hive2> --     Queries that filter on sale_month read only the matching partitions (partition pruning).
+0: jdbc:hive2> DROP TABLE IF EXISTS sales;
+No rows affected (0.073 seconds)
+0: jdbc:hive2> CREATE TABLE sales (
+. . . . . . . . . . . . . . . . >     txn_id       STRING,
+. . . . . . . . . . . . . . . . >     txn_ts       TIMESTAMP,
+. . . . . . . . . . . . . . . . >     sale_hour    INT,
+. . . . . . . . . . . . . . . . >     branch       STRING,
+. . . . . . . . . . . . . . . . >     product_id   STRING,
+. . . . . . . . . . . . . . . . >     product_name STRING,
+. . . . . . . . . . . . . . . . >     category     STRING,
+. . . . . . . . . . . . . . . . >     unit_price   DOUBLE,
+. . . . . . . . . . . . . . . . >     quantity     INT,
+. . . . . . . . . . . . . . . . >     revenue      DOUBLE
+. . . . . . . . . . . . . . . . > )
+. . . . . . . . . . . . . . . . > PARTITIONED BY (sale_month STRING)
+. . . . . . . . . . . . . . . . > STORED AS ORC;
+No rows affected (0.036 seconds)
+0: jdbc:hive2> SET hive.exec.dynamic.partition = true;
+No rows affected (0.003 seconds)
+0: jdbc:hive2> SET hive.exec.dynamic.partition.mode = nonstrict;
+No rows affected (0.005 seconds)
+0: jdbc:hive2> INSERT OVERWRITE TABLE sales PARTITION (sale_month)
+. . . . . . . . . . . . . . . . > SELECT txn_id,
+. . . . . . . . . . . . . . . . >        CAST(txn_ts AS TIMESTAMP),
+. . . . . . . . . . . . . . . . >        HOUR(CAST(txn_ts AS TIMESTAMP)),
+. . . . . . . . . . . . . . . . >        branch, product_id, product_name, category,
+. . . . . . . . . . . . . . . . >        unit_price, quantity, revenue,
+. . . . . . . . . . . . . . . . >        SUBSTR(txn_ts, 1, 7) AS sale_month
+. . . . . . . . . . . . . . . . > FROM sales_raw;
+182,444 rows affected (3.162 seconds)
+0: jdbc:hive2> SHOW PARTITIONS sales;
++---------------------+
+|      partition      |
++---------------------+
+| sale_month=2025-01  |
+| sale_month=2025-02  |
+| sale_month=2025-03  |
+| sale_month=2025-04  |
+| sale_month=2025-05  |
+| sale_month=2025-06  |
+| sale_month=2025-07  |
+| sale_month=2025-08  |
+| sale_month=2025-09  |
+| sale_month=2025-10  |
+| sale_month=2025-11  |
+| sale_month=2025-12  |
++---------------------+
+12 rows selected (0.058 seconds)
+0: jdbc:hive2> -- ---------- Task 2: Query revenue, top-selling products and branch-wise sales ----------
+0: jdbc:hive2> -- Q1. Overall summary
+0: jdbc:hive2> SELECT COUNT(DISTINCT txn_id) AS transactions,
+. . . . . . . . . . . . . . . . >        SUM(quantity)          AS units_sold,
+. . . . . . . . . . . . . . . . >        ROUND(SUM(revenue), 0) AS total_revenue
+. . . . . . . . . . . . . . . . > FROM sales;
++---------------+-------------+----------------+
+| transactions  | units_sold  | total_revenue  |
++---------------+-------------+----------------+
+| 65755         | 291453      | 2.9169038E7    |
++---------------+-------------+----------------+
+1 row selected (0.854 seconds)
+0: jdbc:hive2> -- Q2. Top 10 best-selling products by units sold
+0: jdbc:hive2> SELECT product_name, category,
+. . . . . . . . . . . . . . . . >        SUM(quantity)          AS units_sold,
+. . . . . . . . . . . . . . . . >        ROUND(SUM(revenue), 0) AS revenue
+. . . . . . . . . . . . . . . . > FROM sales
+. . . . . . . . . . . . . . . . > GROUP BY product_name, category
+. . . . . . . . . . . . . . . . > ORDER BY units_sold DESC
+. . . . . . . . . . . . . . . . > LIMIT 10;
++-------------------------+------------+-------------+------------+
+|      product_name       |  category  | units_sold  |  revenue   |
++-------------------------+------------+-------------+------------+
+| Toned Milk 1L           | Dairy      | 31198       | 1747088.0  |
+| Bananas 1 dozen         | Produce    | 23989       | 1439340.0  |
+| Tomatoes 1kg            | Produce    | 22620       | 904800.0   |
+| Bread Loaf              | Bakery     | 21696       | 976320.0   |
+| Onions 1kg              | Produce    | 21586       | 971370.0   |
+| Curd 500g               | Dairy      | 19404       | 776160.0   |
+| Potato Chips 100g       | Snacks     | 17544       | 526320.0   |
+| Instant Noodles 4-pack  | Snacks     | 15780       | 883680.0   |
+| Biscuits Family Pack    | Snacks     | 13557       | 1084560.0  |
+| Cola 2L                 | Beverages  | 11698       | 1111310.0  |
++-------------------------+------------+-------------+------------+
+10 rows selected (1.131 seconds)
+0: jdbc:hive2> -- Q3. Peak sales hours (all branches)
+0: jdbc:hive2> SELECT sale_hour,
+. . . . . . . . . . . . . . . . >        COUNT(DISTINCT txn_id) AS transactions,
+. . . . . . . . . . . . . . . . >        ROUND(SUM(revenue), 0) AS revenue
+. . . . . . . . . . . . . . . . > FROM sales
+. . . . . . . . . . . . . . . . > GROUP BY sale_hour
+. . . . . . . . . . . . . . . . > ORDER BY sale_hour;
++------------+---------------+------------+
+| sale_hour  | transactions  |  revenue   |
++------------+---------------+------------+
+| 8          | 2538          | 1123973.0  |
+| 9          | 3340          | 1482973.0  |
+| 10         | 4248          | 1853085.0  |
+| 11         | 5174          | 2286165.0  |
+| 12         | 4293          | 1916763.0  |
+| 13         | 3401          | 1492025.0  |
+| 14         | 2538          | 1120135.0  |
+| 15         | 2585          | 1160285.0  |
+| 16         | 3401          | 1545765.0  |
+| 17         | 6110          | 2731642.0  |
+| 18         | 8384          | 3666024.0  |
+| 19         | 9407          | 4186515.0  |
+| 20         | 6878          | 3051487.0  |
+| 21         | 3458          | 1552201.0  |
++------------+---------------+------------+
+14 rows selected (0.851 seconds)
+0: jdbc:hive2> -- Q4. Branch-wise revenue with share of total (window function)
+0: jdbc:hive2> SELECT branch,
+. . . . . . . . . . . . . . . . >        ROUND(SUM(revenue), 0)                                      AS revenue,
+. . . . . . . . . . . . . . . . >        COUNT(DISTINCT txn_id)                                      AS transactions,
+. . . . . . . . . . . . . . . . >        ROUND(SUM(revenue) / COUNT(DISTINCT txn_id), 1)             AS avg_basket_value,
+. . . . . . . . . . . . . . . . >        ROUND(100 * SUM(revenue) / SUM(SUM(revenue)) OVER (), 1)    AS revenue_share_pct
+. . . . . . . . . . . . . . . . > FROM sales
+. . . . . . . . . . . . . . . . > GROUP BY branch
+. . . . . . . . . . . . . . . . > ORDER BY revenue DESC;
++---------------+------------+---------------+-------------------+--------------------+
+|    branch     |  revenue   | transactions  | avg_basket_value  | revenue_share_pct  |
++---------------+------------+---------------+-------------------+--------------------+
+| Malleshwaram  | 8948389.0  | 20022         | 446.9             | 30.7               |
+| Whitefield    | 8100240.0  | 18553         | 436.6             | 27.8               |
+| Jayanagar     | 7168729.0  | 16065         | 446.2             | 24.6               |
+| Yelahanka     | 4951680.0  | 11115         | 445.5             | 17.0               |
++---------------+------------+---------------+-------------------+--------------------+
+4 rows selected (2.136 seconds)
+0: jdbc:hive2> -- Q5. Monthly revenue trend with month-on-month growth (LAG window function)
+0: jdbc:hive2> SELECT sale_month, revenue,
+. . . . . . . . . . . . . . . . >        ROUND(100 * (revenue - LAG(revenue) OVER (ORDER BY sale_month))
+. . . . . . . . . . . . . . . . >              / LAG(revenue) OVER (ORDER BY sale_month), 1) AS mom_growth_pct
+. . . . . . . . . . . . . . . . > FROM (
+. . . . . . . . . . . . . . . . >     SELECT sale_month, ROUND(SUM(revenue), 0) AS revenue
+. . . . . . . . . . . . . . . . >     FROM sales
+. . . . . . . . . . . . . . . . >     GROUP BY sale_month
+. . . . . . . . . . . . . . . . > ) m
+. . . . . . . . . . . . . . . . > ORDER BY sale_month;
++-------------+------------+-----------------+
+| sale_month  |  revenue   | mom_growth_pct  |
++-------------+------------+-----------------+
+| 2025-01     | 2281276.0  | NULL            |
+| 2025-02     | 1906903.0  | -16.4           |
+| 2025-03     | 2188533.0  | 14.8            |
+| 2025-04     | 2185078.0  | -0.2            |
+12 rows selected (1.427 seconds)
+0: jdbc:hive2> | 2025-05     | 2407698.0  | 10.2            |
+| 2025-06     | 2149483.0  | -10.7           |
+| 2025-07     | 1998957.0  | -7.0            |
+| 2025-08     | 2490140.0  | 24.6            |
+| 2025-09     | 2450734.0  | -1.6            |
+| 2025-10     | 3126065.0  | 27.6            |
+| 2025-11     | 3176989.0  | 1.6             |
+| 2025-12     | 2807182.0  | -11.6           |
++-------------+------------+-----------------+
+0: jdbc:hive2> -- Q6. Category revenue per branch, ranked within each branch
+0: jdbc:hive2> SELECT branch, category, revenue, rnk
+. . . . . . . . . . . . . . . . > FROM (
+. . . . . . . . . . . . . . . . >     SELECT branch, category, ROUND(SUM(revenue), 0) AS revenue,
+. . . . . . . . . . . . . . . . >            RANK() OVER (PARTITION BY branch ORDER BY SUM(revenue) DESC) AS rnk
+. . . . . . . . . . . . . . . . >     FROM sales
+. . . . . . . . . . . . . . . . >     GROUP BY branch, category
+. . . . . . . . . . . . . . . . > ) t
+. . . . . . . . . . . . . . . . > WHERE rnk <= 3
+. . . . . . . . . . . . . . . . > ORDER BY branch, rnk;
++---------------+------------+------------+------+
+|    branch     |  category  |  revenue   | rnk  |
++---------------+------------+------------+------+
+| Jayanagar     | Staples    | 2751849.0  | 1    |
+| Jayanagar     | Beverages  | 921570.0   | 2    |
+| Jayanagar     | Produce    | 820870.0   | 3    |
+| Malleshwaram  | Staples    | 3393291.0  | 1    |
+| Malleshwaram  | Beverages  | 1159665.0  | 2    |
+| Malleshwaram  | Dairy      | 1039094.0  | 3    |
+| Whitefield    | Staples    | 3038977.0  | 1    |
+| Whitefield    | Beverages  | 1075080.0  | 2    |
+| Whitefield    | Dairy      | 936826.0   | 3    |
+| Yelahanka     | Staples    | 1883738.0  | 1    |
+| Yelahanka     | Beverages  | 661605.0   | 2    |
+| Yelahanka     | Dairy      | 573890.0   | 3    |
++---------------+------------+------------+------+12 rows selected (1.499 seconds)
+0: jdbc:hive2> -- Q7. Partition pruning demo: festival season only (reads 2 of 12 partitions)
+0: jdbc:hive2> SELECT branch, ROUND(SUM(revenue), 0) AS festive_revenue
+. . . . . . . . . . . . . . . . > FROM sales
+. . . . . . . . . . . . . . . . > WHERE sale_month IN ('2025-10', '2025-11')
+. . . . . . . . . . . . . . . . > GROUP BY branch
+. . . . . . . . . . . . . . . . > ORDER BY festive_revenue DESC;
++---------------+------------------+
+|    branch     | festive_revenue  |
++---------------+------------------+
+| Malleshwaram  | 1940693.0        |
+| Whitefield    | 1733020.0        |
+| Jayanagar     | 1581836.0        |
+| Yelahanka     | 1047505.0        |
++---------------+------------------+
+4 rows selected (1.673 seconds)
+0: jdbc:hive2> -- ---------- Task 3: Inventory recommendations ----------
+0: jdbc:hive2> -- Q8. Days of cover = stock on hand / average daily units sold (last 90 days).
+0: jdbc:hive2> --     < 7 days  -> REORDER NOW,  > 60 days -> REDUCE / PROMOTE, otherwise OK
+0: jdbc:hive2> SELECT s.product_id, s.product_name,
+. . . . . . . . . . . . . . . . >        ROUND(s.units_90d / 90, 1)                       AS avg_daily_units,
+. . . . . . . . . . . . . . . . >        k.stock_on_hand,
+. . . . . . . . . . . . . . . . >        ROUND(k.stock_on_hand / (s.units_90d / 90), 1)   AS days_of_cover,
+. . . . . . . . . . . . . . . . >        CASE
+. . . . . . . . . . . . . . . . >          WHEN k.stock_on_hand / (s.units_90d / 90) < 7  THEN 'REORDER NOW'
+. . . . . . . . . . . . . . . . >          WHEN k.stock_on_hand / (s.units_90d / 90) > 60 THEN 'REDUCE / PROMOTE'
+. . . . . . . . . . . . . . . . >          ELSE 'OK'
+. . . . . . . . . . . . . . . . >        END AS recommendation
+. . . . . . . . . . . . . . . . > FROM (
+. . . . . . . . . . . . . . . . >     SELECT product_id, product_name, SUM(quantity) AS units_90d
+. . . . . . . . . . . . . . . . >     FROM sales
+. . . . . . . . . . . . . . . . >     WHERE sale_month IN ('2025-10', '2025-11', '2025-12')
+. . . . . . . . . . . . . . . . >     GROUP BY product_id, product_name
+. . . . . . . . . . . . . . . . > ) s
+. . . . . . . . . . . . . . . . > JOIN stock k ON s.product_id = k.product_id
+. . . . . . . . . . . . . . . . > ORDER BY days_of_cover;
++---------------+-------------------------+------------------+------------------+----------------+-------------------+
+| s.product_id  |     s.product_name      | avg_daily_units  | k.stock_on_hand  | days_of_cover  |  recommendation   |
++---------------+-------------------------+------------------+------------------+----------------+-------------------+
+| P008          | Bread Loaf              | 74.5             | 400              | 5.4            | REORDER NOW       |
+| P001          | Toned Milk 1L           | 107.9            | 600              | 5.6            | REORDER NOW       |
+| P017          | Filter Coffee 500g      | 23.6             | 150              | 6.4            | REORDER NOW       |
+| P010          | Bananas 1 dozen         | 83.7             | 600              | 7.2            | OK                |
+| P013          | Potato Chips 100g       | 61.9             | 450              | 7.3            | OK                |
+| P002          | Curd 500g               | 68.1             | 500              | 7.3            | OK                |
+| P016          | Cola 2L                 | 40.5             | 300              | 7.4            | OK                |
+| P003          | Paneer 200g             | 32.7             | 250              | 7.7            | OK                |
+| P015          | Instant Noodles 4-pack  | 54.4             | 420              | 7.7            | OK                |
+| P004          | Sona Masoori Rice 5kg   | 37.1             | 300              | 8.1            | OK                |
+| P014          | Biscuits Family Pack    | 46.7             | 380              | 8.1            | OK                |
+| P006          | Atta 5kg                | 33.0             | 280              | 8.5            | OK                |
+| P011          | Tomatoes 1kg            | 76.9             | 650              | 8.5            | OK                |
+| P012          | Onions 1kg              | 75.1             | 650              | 8.7            | OK                |
+| P005          | Toor Dal 1kg            | 40.0             | 350              | 8.8            | OK                |
+| P007          | Sunflower Oil 1L        | 36.1             | 320              | 8.9            | OK                |
+| P009          | Rusk 300g               | 22.3             | 200              | 9.0            | OK                |
+| P021          | Toothpaste 150g         | 28.2             | 260              | 9.2            | OK                |
+| P020          | Dishwash Liquid 500ml   | 24.3             | 230              | 9.5            | OK                |
+| P019          | Detergent 2kg           | 19.1             | 220              | 11.5           | OK                |
+| P022          | Shampoo 340ml           | 12.6             | 180              | 14.2           | OK                |
+| P018          | Green Tea 100 bags      | 8.0              | 520              | 64.6           | REDUCE / PROMOTE  |
+| P024          | Quinoa 500g             | 2.0              | 190              | 96.1           | REDUCE / PROMOTE  |
+| P023          | Imported Olive Oil 1L   | 2.1              | 210              | 99.5           | REDUCE / PROMOTE  |
++---------------+-------------------------+------------------+------------------+----------------+-------------------+
+24 rows selected (1.822 seconds)

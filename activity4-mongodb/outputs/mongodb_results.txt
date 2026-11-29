@@ -1,0 +1,61 @@
+=== Task 1: document schema ===
+
+> Sample Electronics document
+  {"sku": "SKU000005", "category": "Electronics", "brand": "Samsung", "price": 31881, "stock": {"BLR-1": 13, "BLR-2": 59, "MUM-1": 55}, "rating": {"avg": 3.88, "count": 16}, "reviews": [{"user": "user4689", "stars": 5}, {"user": "user1356", "stars": 4}, {"user": "user2758", "stars": 2}], "tags": ["smartwatch", "wireless"], "name": "Samsung Smartwatch 772", "specs": {"battery_hrs": 40, "bluetooth": "5.3", "warranty_months": 24}}
+
+> Sample Fashion document (embedded variants)
+  {"sku": "SKU000001", "category": "Fashion", "brand": "Levi's", "price": 1913, "stock": {"BLR-1": 48, "BLR-2": 3, "MUM-1": 14}, "rating": {"avg": 3.17, "count": 6}, "reviews": [{"user": "user4263", "stars": 1}, {"user": "user4397", "stars": 4}, {"user": "user2952", "stars": 3}], "tags": ["shirt"], "name": "Levi's Shirt", "variants": [{"size": "S", "color": "black", "qty": 8}, {"size": "S", "color": "white", "qty": 8}, {"size": "M", "color": "blue", "qty": 9}, {"size": "M", "color": "black", "qty": 9}, {"size": "XL", "color": "white", "qty": 10}, {"size": "XL", "color": "black", "qty": 12}], "material": "linen"}
+
+=== Task 2: CRUD operations ===
+
+insert_many: 20000 documents in 0.25 s
+insert_one: Noise Smart Ring (new field 'sensors' - no ALTER TABLE needed)
+
+> find(): Electronics <= Rs 5000, rating >= 4.5, in stock at BLR-1 (top 5 by rating)
+  {"sku": "SKU007571", "price": 4718, "rating": {"avg": 5.0, "count": 4}, "name": "Sony Smartwatch 429"}
+  {"sku": "SKU010588", "price": 1706, "rating": {"avg": 5.0, "count": 3}, "name": "Boat Earbuds 212"}
+  {"sku": "SKU003397", "price": 1692, "rating": {"avg": 5.0, "count": 2}, "name": "OnePlus Phone 915"}
+  {"sku": "SKU010414", "price": 4598, "rating": {"avg": 5.0, "count": 2}, "name": "Samsung Smartwatch 491"}
+  {"sku": "SKU007826", "price": 1147, "rating": {"avg": 5.0, "count": 2}, "name": "Boat Earbuds 371"}
+  matched: 22
+
+> $elemMatch: Fashion items with size M, black, qty > 10 (first 3)
+  {"sku": "SKU000023", "price": 528, "name": "W Kurta"}
+  {"sku": "SKU000061", "price": 570, "name": "Allen Solly Jeans"}
+  {"sku": "SKU000156", "price": 3288, "name": "Puma Jeans"}
+  matched: 608
+
+> $text search 'pressure cooker' (first 3)
+  {"sku": "SKU019992", "price": 1052, "name": "Pigeon Pressure Cooker"}
+  {"sku": "SKU019984", "price": 4295, "name": "Prestige Pressure Cooker"}
+  {"sku": "SKU019963", "price": 4065, "name": "Milton Pressure Cooker"}
+
+> update_one ($set price, $inc stock, $push review): modified=1
+  {"name": "Noise Smart Ring", "price": 11499, "stock": {"BLR-1": 25}, "reviews": [{"user": "user42", "stars": 5}], "tags": ["ring", "wearable", "sale"]}
+
+update_many: 10% off all Kannada books -> modified 1617 documents
+delete_many: delisted 14 poorly rated products (avg < 3.0 from >= 10 reviews)
+documents now in collection: 19987
+
+> aggregate(): per-category summary (products with >= 5 reviews)
+  {"_id": "Electronics", "products": 4459, "total_stock": 399217, "avg_price": 25490.0, "avg_rating": 3.89}
+  {"_id": "Books", "products": 4236, "total_stock": 382822, "avg_price": 532.0, "avg_rating": 3.89}
+  {"_id": "Fashion", "products": 4400, "total_stock": 396451, "avg_price": 2766.0, "avg_rating": 3.88}
+  {"_id": "Home", "products": 4435, "total_stock": 400883, "avg_price": 3602.0, "avg_rating": 3.88}
+
+=== Query performance: index vs collection scan ===
+                      plan        docs examined  returned  time ms
+without index         COLLSCAN            19987       415        4
+with {category,price} IXSCAN                415       415        1
+
+=== Task 3: same catalog in a relational database (PostgreSQL) ===
+  table products    rows: 19987
+  table stock       rows: 59959
+  table reviews     rows: 400414
+  table variants    rows: 29940
+  table attributes  rows: 34480
+
+Operation (avg over repeated runs)          MongoDB      PostgreSQL (normalised)
+Product page (1 product, all details)       0.213 ms    0.134 ms  (1 doc read vs 5 tables)
+Filtered listing (Electronics, rating>=4.5)   0.97 ms     7.69 ms  (rating pre-computed vs JOIN + GROUP BY)
+  rows returned: MongoDB 22, PostgreSQL 22

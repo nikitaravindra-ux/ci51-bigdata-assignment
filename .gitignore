@@ -1,0 +1,20 @@
+# generated / large data (recreate with the generate_*.py scripts)
+data/
+raw/
+curated/
+warehouse/
+metastore_db/
+spark-warehouse/
+db/
+pg/
+sim_broker/
+derby.log
+# python / tooling
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+# macOS / documents
+.DS_Store
+*.docx

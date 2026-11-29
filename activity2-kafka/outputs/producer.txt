@@ -1,0 +1,7 @@
+[producer] 18:00:00 published 12 readings (total 12)
+[producer] 18:05:00 published 12 readings (total 132)
+[producer] 18:10:00 published 12 readings (total 252)
+[producer] 18:15:00 published 12 readings (total 372)
+[producer] 18:20:00 published 12 readings (total 492)
+[producer] 18:25:00 published 12 readings (total 612)
+[producer] done - 720 events published to topic 'traffic-events'

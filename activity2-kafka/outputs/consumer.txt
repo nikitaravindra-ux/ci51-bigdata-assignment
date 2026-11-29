@@ -1,0 +1,16 @@
+[consumer] ALERT  18:15:00  Hebbal Flyover   speed   9.4 km/h  occupancy 87.5%  (partition 2 offset 240)
+[consumer] CLEAR  18:24:00  Hebbal Flyover   speed  14.9 km/h  occupancy 66.6%  (partition 2 offset 385)
+[consumer] ALERT  18:09:00  Silk Board       speed   9.7 km/h  occupancy 85.6%  (partition 1 offset 72)
+[consumer] CLEAR  18:20:00  Silk Board       speed  13.0 km/h  occupancy 64.1%  (partition 1 offset 161)
+
+[consumer] processed 720 events, published 4 alerts
+[consumer] events per partition: {1: 240, 2: 480}
+
+Junction summary:
+junction          events  avg speed
+Electronic City      120      35.1
+Hebbal Flyover       120      26.1
+KR Puram             120      34.1
+Marathahalli         120      35.4
+Silk Board           120      24.7
+Tin Factory          120      34.7

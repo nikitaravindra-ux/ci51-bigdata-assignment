@@ -1,0 +1,178 @@
+ETL  parsed 672,719 lines (0 malformed) -> Parquet partitioned by dt in 6.7 s
+     raw gzip text 10.9 MB  ->  curated Parquet 9.2 MB
+
+-- Status-code distribution  (1.01 s)
+ status  requests   pct
+    200    609672 90.63
+    304     20720  3.08
+    404     14615  2.17
+    201     10672  1.59
+    400      8028  1.19
+    401      6823  1.01
+    500      2024  0.30
+    503       101  0.02
+    504        64  0.01
+
+-- Server errors (5xx) by endpoint  (0.45 s)
+        path  status  errors
+ /api/search     500     365
+/restaurants     500     336
+   /api/menu     500     274
+           /     500     267
+  /api/track     500     228
+   /api/cart     500     176
+/api/payment     500     108
+/api/payment     503     101
+ /api/orders     500      99
+      /login     500      92
+
+-- Most frequent errors (status >= 400) by endpoint  (0.24 s)
+        path  status  errors
+ /api/search     404    2146
+/restaurants     404    2006
+   /api/menu     404    1753
+           /     404    1718
+ /api/search     400    1455
+  /api/track     404    1294
+/restaurants     400    1290
+   /api/menu     400    1273
+ /api/search     401    1222
+/restaurants     401    1117
+
+-- Daily traffic and error rate  (0.62 s)
+        dt day  requests  server_errors error_rate_pct
+2026-11-16 Mon     88403            263           4.40
+2026-11-17 Tue     86900            257           4.21
+2026-11-18 Wed     88374            292           4.38
+2026-11-19 Thu     86818            413           4.47
+2026-11-20 Fri     83345            271           4.39
+2026-11-21 Sat    121348            324           6.32
+2026-11-22 Sun    117531            369           4.28
+
+-- Requests per hour of day (avg over 7 days) - peak usage  (0.28 s)
+ hour avg_requests
+    0          967
+    1          587
+    2          763
+    3          290
+    4          307
+    5          510
+    6          997
+    7         1932
+    8         3069
+    9         3385
+   10         4098
+   11         4907
+   12         8075
+   13         9012
+   14         5840
+   15         3966
+   16         3491
+   17         3946
+   18         4970
+   19         7773
+   20         9744
+   21         8700
+   22         5816
+   23         2959
+
+-- Top request paths  (2.64 s)
+method           path  requests  p50_ms  p95_ms
+   GET    /api/search    120306     106     320
+   GET   /restaurants    107333      60     106
+   GET      /api/menu    100543      50      88
+   GET              /     93844      39      71
+   GET     /api/track     67385      34      62
+  POST      /api/cart     59978      44      79
+  POST    /api/orders     33718     119     212
+  POST   /api/payment     33489     298     533
+  POST         /login     26895      79     142
+   GET /static/app.js     26728       9      17
+   GET      /wp-admin       435       3       3
+   GET     /admin.php       431       3       3
+   GET   /.git/config       424       3       3
+   GET    /xmlrpc.php       418       3       3
+   GET          /.env       407       3       3
+   GET    /phpmyadmin       385       3       3
+
+-- Incident: 5xx per 5-minute bucket on 2026-11-19, 13:00-16:00  (0.49 s)
+bucket  payment_5xx  all_requests
+ 13:00            0           663
+ 13:05            0           663
+ 13:10            0           636
+ 13:15            0           582
+ 13:20            0           628
+ 13:25            1           661
+ 13:30            0           670
+ 13:35            1           622
+ 13:40            0           640
+ 13:45            0           674
+ 13:50            0           656
+ 13:55            0           592
+ 14:00           17           468
+ 14:05           20           445
+ 14:10           19           461
+ 14:15           24           475
+ 14:20           15           482
+ 14:25           17           489
+ 14:30           16           494
+ 14:35           19           454
+ 14:40           18           463
+ 14:45            0           467
+ 14:50            0           490
+ 14:55            0           474
+ 15:00            0           241
+ 15:05            0           287
+ 15:10            0           266
+ 15:15            0           295
+ 15:20            0           302
+ 15:25            0           277
+ 15:30            1           269
+ 15:35            0           236
+ 15:40            0           280
+ 15:45            0           257
+ 15:50            0           257
+ 15:55            0           277
+
+-- Suspicious clients: /24 subnets with most 404s  (0.60 s)
+          subnet                               user_agent  ips  not_found       first_seen last_seen
+185.220.101.0/24                     python-requests/2.31   30       2500 2026-11-21 02:00     02:20
+ 103.137.29.0/24 Mozilla/5.0 (Windows NT 10.0) Chrome/131    2          2 2026-11-17 06:14     21:08
+103.191.222.0/24  Mozilla/5.0 (iPhone; iOS 18) Safari/604    2          2 2026-11-19 09:39     17:08
+ 49.201.159.0/24                    FoodApp/5.2 (Android)    2          2 2026-11-16 11:00     11:00
+103.109.186.0/24                    FoodApp/5.2 (Android)    2          2 2026-11-17 14:26     22:57
+
+-- /api/search latency by hour (slow at dinner peak)  (0.56 s)
+ hour  p95_ms
+    0     155
+    1     152
+    2     154
+    3     149
+    4     169
+    5     158
+    6     164
+    7     159
+    8     161
+    9     159
+   10     158
+   11     159
+   12     160
+   13     160
+   14     159
+   15     157
+   16     158
+   17     158
+   18     158
+   19     417
+   20     418
+   21     412
+   22     160
+   23     160
+
+-- Client mix  (0.37 s)
+     client  requests  pct
+Web browser    401376 59.7
+ Mobile app    268843 40.0
+ Bot/script      2500  0.4
+
+Partition pruning: one-day query read 1 of 7 dt= partitions (413 rows matched, 0.10 s)

@@ -1,0 +1,5 @@
+=== Traffic Control Room - live alerts ===
+18:15:00  !! CONGESTION  Hebbal Flyover   speed   9.4 km/h  occ 87.5%
+18:24:00     cleared     Hebbal Flyover   speed  14.9 km/h  occ 66.6%
+18:09:00  !! CONGESTION  Silk Board       speed   9.7 km/h  occ 85.6%
+18:20:00     cleared     Silk Board       speed  13.0 km/h  occ 64.1%
