@@ -34,6 +34,8 @@ python alert_monitor.py             # terminal 3
 kafka-consumer-groups --describe --group congestion-detector --bootstrap-server localhost:9092
 ```
 
+**Live demo:** add `--delay 0.5` to `traffic_producer.py` to stream one reading every 0.5 s, and `--live` to `congestion_consumer.py` to print a coloured status line per time-step (see `demo/`).
+
 The consumers exit after 10 s without new records. No broker? Add `--sim` to all three scripts.
 
 ## Key results
